@@ -1,4 +1,4 @@
-import { Repository, Workflow } from "@timmo001/effect-gh";
+import { Repository, Workflow } from "@timmo001/effect-gh/cli";
 import { HerdrSdk, PaneId } from "@timmo001/effect-herdr";
 import { Console, Effect, Match, Option, Path, Schema } from "effect";
 import { availableLaunchers, launchAgent, pasteDraft } from "../actions/agent";

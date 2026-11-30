@@ -17,14 +17,16 @@ import { start, watch } from "./commands/watch";
 import { RuntimeConfig, pluginId } from "./config";
 import { reportError } from "./errors";
 import { GitHub } from "./services/github";
-import { ghLayer } from "./services/gh";
+import { ghLayer, githubLayer } from "./services/gh";
 import { herdrLayer } from "./services/herdr";
 import { Process } from "./services/process";
 import { PullRequestReviews } from "./services/reviews";
 
 const application = PullRequestReviews.layer.pipe(
   Layer.provideMerge(GitHub.layer),
-  Layer.provideMerge(Layer.mergeAll(Process.layer, herdrLayer, ghLayer)),
+  Layer.provideMerge(
+    Layer.mergeAll(Process.layer, herdrLayer, ghLayer, githubLayer),
+  ),
   Layer.provideMerge(RuntimeConfig.layer),
   Layer.provideMerge(NodeServices.layer),
 );

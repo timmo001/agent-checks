@@ -1,14 +1,13 @@
 import {
   Api,
-  Gh,
-  GhCommandError,
-  GhDecodeError,
+  GitHub as GitHubApi,
   Graphql,
   isRateLimited,
   RateLimit,
   Workflow,
+  type GitHubError as GitHubApiError,
 } from "@timmo001/effect-gh";
-import { Context, Effect, Layer, Result, Schema } from "effect";
+import { Context, Effect, Layer, Match, Result, Schema } from "effect";
 import { Process } from "./process";
 
 export class GitHubError extends Schema.TaggedError<GitHubError>()(
@@ -22,27 +21,36 @@ export class GitHubError extends Schema.TaggedError<GitHubError>()(
 const rateLimitedEntry = (entry: Graphql.ErrorEntry) =>
   entry.type === "RATE_LIMITED" || /rate limit/i.test(entry.message);
 
-// The gh errors carry their detail in fields, so String() alone gives only
+// The API errors carry their detail in fields, so String() alone gives only
 // the tag.
-function gitHubError(cause: unknown) {
-  if (cause instanceof GitHubError) return cause;
-
-  if (cause instanceof Graphql.ResponseError)
-    return new GitHubError({
-      message: cause.errors.map((entry) => entry.message).join("; "),
-      ...(cause.errors.some(rateLimitedEntry) && { rateLimited: true }),
-    });
-
-  return new GitHubError({
-    message:
-      cause instanceof GhCommandError
-        ? `gh exited ${cause.exitCode}: ${cause.stderr.trim()}`
-        : cause instanceof GhDecodeError
-          ? `gh output was not the expected JSON: ${String(cause.cause)}`
-          : String(cause),
-    ...(cause instanceof GhCommandError &&
-      isRateLimited(cause) && { rateLimited: true }),
-  });
+function gitHubError(cause: GitHubError | GitHubApiError): GitHubError {
+  return Match.value(cause).pipe(
+    Match.tags({
+      GitHubError: (error) => error,
+      GitHubGraphQLError: (error) =>
+        new GitHubError({
+          message: error.errors.map((entry) => entry.message).join("; "),
+          ...(error.errors.some(rateLimitedEntry) && { rateLimited: true }),
+        }),
+      GitHubHttpError: (error) =>
+        new GitHubError({
+          message: `GitHub answered ${error.status}: ${error.message}`,
+          ...(isRateLimited(error) && { rateLimited: true }),
+        }),
+      GitHubTimeoutError: (error) =>
+        new GitHubError({
+          message: `GitHub didn't answer within ${error.timeoutMs}ms`,
+        }),
+      GitHubDecodeError: (error) =>
+        new GitHubError({
+          message: `GitHub's response was not the expected JSON: ${String(error.cause)}`,
+        }),
+    }),
+    Match.orElse(
+      (error) =>
+        new GitHubError({ message: `${error._tag}: ${String(error.cause)}` }),
+    ),
+  );
 }
 
 export const Target = Schema.Struct({
@@ -235,7 +243,7 @@ export class GitHub extends Context.Service<
     GitHub,
     Effect.gen(function* () {
       const process = yield* Process;
-      const gh = yield* Gh;
+      const api = yield* GitHubApi;
 
       // A branch made with `git switch -c name origin/dev`, or pushed without
       // -u, still tracks the branch it started from. It is the checkout's own
@@ -357,7 +365,7 @@ export class GitHub extends Context.Service<
       ) =>
         Graphql.query(document, variables, schema, {
           hostname: "github.com",
-        }).pipe(Effect.provideService(Gh, gh));
+        }).pipe(Effect.provideService(GitHubApi, api));
 
       // One query for every target's branch head and the workflow runs on it.
       const heads = (targets: ReadonlyArray<Target>) => {
@@ -473,7 +481,7 @@ export class GitHub extends Context.Service<
             Effect.map((found) =>
               found.map((status) => Result.succeed(status)),
             ),
-            Effect.catchTag("GraphqlResponseError", (error) =>
+            Effect.catchTag("GitHubGraphQLError", (error) =>
               targets.length === 1 || error.errors.some(rateLimitedEntry)
                 ? Effect.fail(error)
                 : Effect.forEach(
@@ -535,7 +543,7 @@ export class GitHub extends Context.Service<
         },
         (effect) =>
           effect.pipe(
-            Effect.provideService(Gh, gh),
+            Effect.provideService(GitHubApi, api),
             Effect.orElseSucceed(() => null),
           ),
       );
@@ -563,9 +571,9 @@ export class GitHub extends Context.Service<
             failedOnly: true,
           }).pipe(
             Effect.map((stdout) => stdout.trim()),
-            Effect.catchTag("GhCommandError", (error) =>
+            Effect.catchTag("GitHubHttpError", (error) =>
               Effect.succeed(
-                `Failed-step output unavailable: ${error.stderr.trim()}`,
+                `Failed-step output unavailable: GitHub answered ${error.status}: ${error.message}`,
               ),
             ),
           );
@@ -577,7 +585,7 @@ export class GitHub extends Context.Service<
         },
         (effect) =>
           effect.pipe(
-            Effect.provideService(Gh, gh),
+            Effect.provideService(GitHubApi, api),
             Effect.mapError(gitHubError),
           ),
       );
