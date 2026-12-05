@@ -5,6 +5,9 @@
     "panel-flickable": ".",
     "panel-header": ".",
     "section-heading": ".",
-    "status-colors": "."
+    "status-colors": ".",
+    "panel-card": ".",
+    "empty-state": ".",
+    "panel-row": "."
   }
 }

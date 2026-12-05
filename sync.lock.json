@@ -30,6 +30,21 @@
       "sha": "93f7545f27c5be9cd7b75b39b260e5bbd95cca0f",
       "hash": "168699cb6917fd87463037ebeeaca880bbccce9f549fee4d73fb016f28d6f2d5"
     },
+    "PanelCard.qml": {
+      "item": "panel-card",
+      "sha": "2701c94fa405898245e4563840ca4c87829966da",
+      "hash": "539e5b2074fd0046256f12939c7ba2d1576ca3ba43b111cab7552dad9fbc6c4b"
+    },
+    "EmptyState.qml": {
+      "item": "empty-state",
+      "sha": "2701c94fa405898245e4563840ca4c87829966da",
+      "hash": "872808ceea3b201eff22a4fd43cd3b0ed3667d57f9032febaa9cfd77f07bd35d"
+    },
+    "PanelRow.qml": {
+      "item": "panel-row",
+      "sha": "2701c94fa405898245e4563840ca4c87829966da",
+      "hash": "b635d0c539a86e2a7771ae7df804ed353e848b054d2e871caede9d3955dba9e9"
+    },
     "PanelLook.qml": {
       "item": "panel-look",
       "sha": "0727fdc23d4e989cea6cf8b87d10b315cd659925",

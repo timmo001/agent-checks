@@ -694,25 +694,33 @@ Panel {
             detail: root.ciBadge()
             foreground: root.contentForeground
             fontFamily: root.contentFontFamily
+            look: root.look
             iconComponent: Component {
               Text {
                 text: "\uF52E"
                 color: root.toneColor(root.overallTone())
                 font.family: root.contentFontFamily
-                font.pixelSize: Style.font.display
+                font.pixelSize: Style.font.title
               }
             }
           }
 
-          Column {
+          PanelCard {
             visible: root.view === "agent"
-            width: parent.width
-            spacing: Style.space(2)
+            look: root.look
 
             Repeater {
               id: launcherRepeater
               model: root.view === "agent" ? root.launcherRows : []
               delegate: rowDelegate
+            }
+
+            EmptyState {
+              visible: root.view === "agent" && (launchersProcess.running || root.launchersError !== "" || root.launchers.length === 0)
+              look: root.look
+              fontFamily: root.contentFontFamily
+              text: launchersProcess.running ? "Finding agents" : (root.launchersError || "No agents can be launched here")
+              color: root.launchersError ? root.urgentColor : root.look.muted
             }
           }
 
@@ -720,13 +728,12 @@ Panel {
             id: sectionRepeater
             model: root.view === "checks" ? root.sections : []
 
-            Column {
+            PanelCard {
               id: sectionColumn
               required property var modelData
               readonly property alias heading: sectionHeading
               readonly property var info: root.sectionFor(modelData.kind)
-              width: contentColumn.width
-              spacing: Style.space(4)
+              look: root.look
 
               function rowAt(index) {
                 return rowRepeater.itemAt(index)
@@ -779,7 +786,7 @@ Panel {
                       enabled: root.ready && !lintProcess.running
                       iconText: "󰐊"
                       tooltipText: "Run every check on every file"
-                      foreground: Qt.darker(root.contentForeground, 1.15)
+                      foreground: root.look.muted
                       fontFamily: root.contentFontFamily
                       onClicked: root.runChecks("")
                     }
@@ -787,16 +794,10 @@ Panel {
                 }
               }
 
-              Column {
-                visible: root.sectionExpanded(sectionColumn.modelData.kind)
-                width: parent.width
-                spacing: Style.space(2)
-
-                Repeater {
-                  id: rowRepeater
-                  model: sectionColumn.modelData.rows
-                  delegate: rowDelegate
-                }
+              Repeater {
+                id: rowRepeater
+                model: root.sectionExpanded(sectionColumn.modelData.kind) ? sectionColumn.modelData.rows : []
+                delegate: rowDelegate
               }
             }
           }
@@ -804,35 +805,51 @@ Panel {
           Component {
             id: rowDelegate
 
-            CursorSurface {
-              radius: root.look.rowRadius
-              id: rowSurface
+            Item {
+              id: rowItem
               required property var modelData
+              required property int index
+              property real indent: 0
               readonly property bool expanded: root.expandedKey === modelData.key
               readonly property var report: modelData.run ? root.reportFor(modelData.run) : null
               readonly property string tone: modelData.run ? root.runTone(modelData.run)
                 : (modelData.check ? root.checkTone(modelData.check) : (modelData.thread ? "failed" : ""))
-              width: contentColumn.width
-              implicitHeight: rowColumn.implicitHeight + Style.space(12)
-              hasCursor: filterController.cursorIndex === filterController.indexForKey(modelData.key)
-              foreground: root.contentForeground
-              accent: tone ? root.toneColor(tone) : root.contentForeground
+              readonly property bool hasCursor: filterController.cursorIndex === filterController.indexForKey(modelData.key)
+              width: parent ? parent.width : contentColumn.width
+              implicitHeight: Math.max(root.look.controlHeight + Style.space(8), rowColumn.implicitHeight + Style.space(16))
+
+              CursorSurface {
+                id: rowSurface
+                x: rowItem.indent
+                width: parent.width - rowItem.indent * 2
+                height: parent.height
+                radius: root.look.rowRadius
+                hasCursor: rowItem.hasCursor
+                foreground: root.contentForeground
+                accent: rowItem.tone ? root.toneColor(rowItem.tone) : root.contentForeground
+              }
+
+              Rectangle {
+                visible: rowItem.index > 0 && !rowItem.hasCursor
+                x: rowItem.indent
+                width: parent.width - rowItem.indent * 2
+                height: 1
+                color: root.look.line
+              }
 
               MouseArea {
-                anchors.fill: parent
+                anchors.fill: rowSurface
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onEntered: filterController.cursorIndex = filterController.indexForKey(rowSurface.modelData.key)
-                onClicked: root.activateEntry(rowSurface.modelData)
+                onEntered: filterController.cursorIndex = filterController.indexForKey(rowItem.modelData.key)
+                onClicked: root.activateEntry(rowItem.modelData)
               }
 
               Column {
                 id: rowColumn
-                anchors.left: parent.left
-                anchors.right: parent.right
+                x: rowItem.indent + Style.space(8)
+                width: parent.width - rowItem.indent * 2 - Style.space(16)
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: Style.space(8)
-                anchors.rightMargin: Style.space(8)
                 spacing: Style.space(6)
 
                 Item {
@@ -844,8 +861,8 @@ Panel {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     width: Style.space(22)
-                    text: rowSurface.modelData.icon || root.toneIcon(rowSurface.tone)
-                    color: rowSurface.tone ? root.toneColor(rowSurface.tone) : root.contentForeground
+                    text: rowItem.modelData.icon || root.toneIcon(rowItem.tone)
+                    color: rowItem.tone ? root.toneColor(rowItem.tone) : root.contentForeground
                     font.family: root.contentFontFamily
                     font.pixelSize: Style.font.icon
                     horizontalAlignment: Text.AlignHCenter
@@ -856,25 +873,24 @@ Panel {
                     anchors.left: rowIcon.right
                     anchors.leftMargin: Style.space(10)
                     anchors.right: rowActions.left
-                    anchors.rightMargin: Style.space(8)
+                    anchors.rightMargin: Style.space(10)
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: Style.space(2)
 
                     Text {
                       width: parent.width
-                      text: rowSurface.modelData.primaryText
+                      text: rowItem.modelData.primaryText
                       textFormat: Text.PlainText
                       color: root.contentForeground
                       font.family: root.contentFontFamily
                       font.pixelSize: Style.font.body
-                      font.bold: !rowSurface.modelData.action
                       elide: Text.ElideRight
                     }
 
                     Text {
                       width: parent.width
                       visible: text !== ""
-                      text: rowSurface.modelData.secondaryText || ""
+                      text: rowItem.modelData.secondaryText || ""
                       textFormat: Text.PlainText
                       color: root.mutedColor
                       font.family: root.contentFontFamily
@@ -886,7 +902,7 @@ Panel {
 
                     Text {
                       width: parent.width
-                      visible: root.actionKey === rowSurface.modelData.key && (actionProcess.running || root.actionError !== "")
+                      visible: root.actionKey === rowItem.modelData.key && (actionProcess.running || root.actionError !== "")
                       text: actionProcess.running ? "Working…" : root.actionError
                       textFormat: Text.PlainText
                       color: actionProcess.running ? root.mutedColor : root.urgentColor
@@ -904,57 +920,57 @@ Panel {
 
                     PanelActionButton {
                       radius: height / 2
-                      visible: !!rowSurface.modelData.check
+                      visible: !!rowItem.modelData.check
                       enabled: root.ready && !lintProcess.running
-                      iconText: rowSurface.modelData.check && root.checkRunning(rowSurface.modelData.check.name) ? "󰦖" : "󰐊"
-                      tooltipText: "Run " + (rowSurface.modelData.check ? rowSurface.modelData.check.name : "") + " on every file"
+                      iconText: rowItem.modelData.check && root.checkRunning(rowItem.modelData.check.name) ? "󰦖" : "󰐊"
+                      tooltipText: "Run " + (rowItem.modelData.check ? rowItem.modelData.check.name : "") + " on every file"
                       foreground: root.contentForeground
                       fontFamily: root.contentFontFamily
-                      onClicked: root.runChecks(rowSurface.modelData.check.name)
+                      onClicked: root.runChecks(rowItem.modelData.check.name)
                     }
 
                     PanelActionButton {
                       radius: height / 2
-                      visible: !!rowSurface.modelData.run
+                      visible: !!rowItem.modelData.run
                       enabled: !actionProcess.running
                       iconText: "󰖟"
                       tooltipText: "Open in the browser"
                       foreground: root.contentForeground
                       fontFamily: root.contentFontFamily
-                      onClicked: root.runAction(["browser", "--run", String(rowSurface.modelData.run.id)], false, rowSurface.modelData.key)
+                      onClicked: root.runAction(["browser", "--run", String(rowItem.modelData.run.id)], false, rowItem.modelData.key)
                     }
 
                     PanelActionButton {
                       radius: height / 2
-                      visible: !!rowSurface.modelData.thread
+                      visible: !!rowItem.modelData.thread
                       iconText: "󰖟"
                       tooltipText: "Open the thread in the browser"
                       foreground: root.contentForeground
                       fontFamily: root.contentFontFamily
-                      onClicked: Qt.openUrlExternally(rowSurface.modelData.thread.url)
+                      onClicked: Qt.openUrlExternally(rowItem.modelData.thread.url)
                     }
 
                     PanelActionButton {
                       radius: height / 2
-                      visible: !!rowSurface.modelData.run && rowSurface.tone === "failed"
-                      enabled: rowSurface.report !== null
+                      visible: !!rowItem.modelData.run && rowItem.tone === "failed"
+                      enabled: rowItem.report !== null
                       iconText: "󱚣"
                       tooltipText: "Fix this run in a new agent"
                       foreground: root.contentForeground
                       fontFamily: root.contentFontFamily
-                      onClicked: root.showAgentPicker("ci", false, rowSurface.modelData.run.id)
+                      onClicked: root.showAgentPicker("ci", false, rowItem.modelData.run.id)
                     }
                   }
                 }
 
                 Column {
-                  visible: rowSurface.expanded
+                  visible: rowItem.expanded
                   width: parent.width
                   leftPadding: Style.space(32)
                   spacing: Style.space(4)
 
                   Text {
-                    visible: !!rowSurface.modelData.run && rowSurface.tone !== "failed"
+                    visible: !!rowItem.modelData.run && rowItem.tone !== "failed"
                     text: "Only failed runs have logs here"
                     color: root.mutedColor
                     font.family: root.contentFontFamily
@@ -962,7 +978,7 @@ Panel {
                   }
 
                   Repeater {
-                    model: rowSurface.expanded && rowSurface.report ? rowSurface.report.jobs : []
+                    model: rowItem.expanded && rowItem.report ? rowItem.report.jobs : []
 
                     Text {
                       required property var modelData
@@ -978,31 +994,20 @@ Panel {
                   }
 
                   OutputView {
-                    visible: rowSurface.expanded && text !== ""
+                    visible: rowItem.expanded && text !== ""
                     width: parent.width - Style.space(32)
-                    text: rowSurface.modelData.check
-                      ? (rowSurface.modelData.check.status === "timedOut" ? "Timed out" : rowSurface.modelData.check.output)
-                      : rowSurface.modelData.thread
-                        ? rowSurface.modelData.thread.comments.map(function(comment) {
+                    text: rowItem.modelData.check
+                      ? (rowItem.modelData.check.status === "timedOut" ? "Timed out" : rowItem.modelData.check.output)
+                      : rowItem.modelData.thread
+                        ? rowItem.modelData.thread.comments.map(function(comment) {
                             return comment.author + ":\n" + comment.body
                           }).join("\n\n")
-                        : (rowSurface.report ? (rowSurface.report.logs || "Saved to " + rowSurface.report.logFile) : "")
+                        : (rowItem.report ? (rowItem.report.logs || "Saved to " + rowItem.report.logFile) : "")
                     foreground: root.contentForeground
                   }
                 }
               }
             }
-          }
-
-          Text {
-            visible: root.view === "agent" && (launchersProcess.running || root.launchersError !== "" || root.launchers.length === 0)
-            width: parent.width
-            text: launchersProcess.running ? "Finding agents" : (root.launchersError || "No agents can be launched here")
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: root.launchersError ? root.urgentColor : root.mutedColor
-            font.family: root.contentFontFamily
-            font.pixelSize: Style.font.caption
           }
         }
       }
