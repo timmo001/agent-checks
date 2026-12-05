@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 BarWidget {
@@ -52,32 +53,33 @@ BarWidget {
     return lines.join("\n")
   }
 
-  // Matches the Herdr sidebar colours.
+  // The theme's status colors, with runs in progress in yellow as the Herdr
+  // sidebar shows them
+  readonly property StatusColors status: StatusColors {
+    running: warning
+  }
+
+  function toneColor(tone) {
+    if (tone === "failed") return status.failed
+    if (tone === "running" || tone === "error") return status.running
+    return tone === "ok" ? status.ok : status.muted
+  }
+
   function lintColor() {
-    var tone = checks.lintTone(entry.lint)
-    if (tone === "failed") return "#f38ba8"
-    if (tone === "running" || tone === "error") return "#f9e2af"
-    return tone === "ok" ? "#a6e3a1" : "#73758a"
+    return toneColor(checks.lintTone(entry.lint))
   }
 
   function ciColor() {
-    if (entry.ciError) return "#f9e2af"
-    if (entry.target && !entry.ci) return "#89b4fa"
+    if (entry.ciError) return status.warning
+    if (entry.target && !entry.ci) return Commons.Color.accent
     var tone = checks.ciTone(entry.ci, null)
-    if (entry.ciIndicator.indexOf("↶") >= 0) {
-      if (tone === "ok") return "#7f9f7a"
-      return tone === "running" ? "#b3a078" : "#b07883"
-    }
-    if (tone === "failed") return "#f38ba8"
-    if (tone === "running") return "#f9e2af"
-    return tone === "ok" ? "#a6e3a1" : "#73758a"
+    // A result from before a rebase, toned down towards muted
+    if (entry.ciIndicator.indexOf("↶") >= 0) return Util.mix(toneColor(tone), status.muted, 0.45)
+    return toneColor(tone)
   }
 
   function reviewsColor() {
-    var tone = checks.reviewsTone(entry.reviews, entry.reviewsError)
-    if (tone === "failed") return "#f38ba8"
-    if (tone === "running" || tone === "error") return "#f9e2af"
-    return tone === "ok" ? "#a6e3a1" : "#73758a"
+    return toneColor(checks.reviewsTone(entry.reviews, entry.reviewsError))
   }
 
   function activeWidget() {

@@ -4,6 +4,7 @@
     "output-view": ".",
     "panel-flickable": ".",
     "panel-header": ".",
-    "section-heading": "."
+    "section-heading": ".",
+    "status-colors": "."
   }
 }
