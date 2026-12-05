@@ -773,6 +773,7 @@ Panel {
                     }
 
                     PanelActionButton {
+                      radius: height / 2
                       anchors.verticalCenter: parent.verticalCenter
                       visible: sectionColumn.modelData.kind === "lint"
                       enabled: root.ready && !lintProcess.running
@@ -804,6 +805,7 @@ Panel {
             id: rowDelegate
 
             CursorSurface {
+              radius: root.look.rowRadius
               id: rowSurface
               required property var modelData
               readonly property bool expanded: root.expandedKey === modelData.key
@@ -901,6 +903,7 @@ Panel {
                     spacing: Style.space(4)
 
                     PanelActionButton {
+                      radius: height / 2
                       visible: !!rowSurface.modelData.check
                       enabled: root.ready && !lintProcess.running
                       iconText: rowSurface.modelData.check && root.checkRunning(rowSurface.modelData.check.name) ? "󰦖" : "󰐊"
@@ -911,6 +914,7 @@ Panel {
                     }
 
                     PanelActionButton {
+                      radius: height / 2
                       visible: !!rowSurface.modelData.run
                       enabled: !actionProcess.running
                       iconText: "󰖟"
@@ -921,6 +925,7 @@ Panel {
                     }
 
                     PanelActionButton {
+                      radius: height / 2
                       visible: !!rowSurface.modelData.thread
                       iconText: "󰖟"
                       tooltipText: "Open the thread in the browser"
@@ -930,6 +935,7 @@ Panel {
                     }
 
                     PanelActionButton {
+                      radius: height / 2
                       visible: !!rowSurface.modelData.run && rowSurface.tone === "failed"
                       enabled: rowSurface.report !== null
                       iconText: "󱚣"
