@@ -4,11 +4,6 @@
   "extends": ["github>timmo001/renovate-config"],
   "packageRules": [
     {
-      "description": "@effect/tsgo 0.78.0 supports TypeScript 7.0.2 and 7.1 prereleases only, so its prepare script fails on 7.1.2. Hold TypeScript below 7.1 until an @effect/tsgo release supports it.",
-      "matchDepNames": ["typescript"],
-      "allowedVersions": "<7.1"
-    },
-    {
       "description": "Hold Python at 3.14 until PyYAML ships 3.15 wheels for yamllint",
       "matchFileNames": ["mise.toml"],
       "matchDepNames": ["python"],
